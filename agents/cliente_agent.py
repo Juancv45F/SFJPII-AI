@@ -32,7 +32,7 @@ def procesar_mensaje_cliente(
 
     # El filtro se ejecuta antes de llamar al modelo para que las consultas
     # claramente ajenas a la farmacia nunca se respondan con conocimiento general.
-    if not es_consulta_permitida(mensaje, historial):
+    if not es_consulta_permitida(mensaje):
         guardar_turno_cliente(
             user_id,
             conversation_id,
