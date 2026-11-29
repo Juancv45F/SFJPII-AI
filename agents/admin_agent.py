@@ -21,6 +21,7 @@ from services.admin_tools import (
 
 from services.chart_service import crear_grafica
 from prompts.admin import obtener_admin_prompt
+from tools.validators import error_de_tool
 
 logger = get_logger("sfjpii.ai.agent")
 
@@ -51,7 +52,8 @@ def procesar_mensaje_admin(
 
     resultados_tools = []
 
-    for _ in range(5):
+    # 5 rondas de tools; la sexta respuesta solo se lee, para no descartar la respuesta final.
+    for ronda in range(6):
 
         llamadas = [
             item
@@ -108,31 +110,32 @@ def procesar_mensaje_admin(
                 "conversation_id": conversation_id
             }
 
+        if ronda == 5:
+            break
+
         tool_outputs = []
 
         for llamada in llamadas:
 
-            argumentos = json.loads(
-                llamada.arguments or "{}"
-            )
-
-            resultado = ejecutar_tool(
-                llamada.name,
-                argumentos
-            )
+            try:
+                resultado = ejecutar_tool(
+                    llamada.name,
+                    json.loads(llamada.arguments or "{}")
+                )
+                # Guardamos los datos reales obtenidos
+                # de MongoDB.
+                resultados_tools.append(
+                    {
+                        "tool": llamada.name,
+                        "resultado": resultado
+                    }
+                )
+            except (ValueError, KeyError, TypeError) as error:
+                resultado = error_de_tool(error)
 
             # Guardamos qué herramienta utilizó.
             tools_utilizadas.append(
                 llamada.name
-            )
-
-            # Guardamos los datos reales obtenidos
-            # de MongoDB.
-            resultados_tools.append(
-                {
-                    "tool": llamada.name,
-                    "resultado": resultado
-                }
             )
 
             tool_outputs.append(

@@ -126,6 +126,15 @@ class BusquedaProductosTest(unittest.TestCase):
         for condicion in self.db.productos.find.call_args.args[0]["$or"]:
             self.assertEqual(next(iter(condicion.values()))["$regex"], r"\(a\+\)\+\$")
 
+    def test_categoria_desactivada_se_oculta_en_todas_las_busquedas(self):
+        oculto = {"$ne": False}
+        productos.buscar_producto("x")
+        self.assertEqual(self.db.productos.find_one.call_args.args[0]["categoria.activa"], oculto)
+        for llamada in (lambda: productos.buscar_productos("x"), lambda: productos.productos_por_categoria("x"),
+                        productos.productos_con_descuento):
+            llamada()
+            self.assertEqual(self.db.productos.find.call_args.args[0]["categoria.activa"], oculto)
+
     def test_argumentos_del_modelo_invalidos_no_llegan_a_mongo(self):
         for valor in ({"$ne": ""}, ["x"], 1, None, "", "   ", "x" * 101):
             for funcion in (productos.buscar_producto, productos.productos_por_categoria, productos.buscar_productos):

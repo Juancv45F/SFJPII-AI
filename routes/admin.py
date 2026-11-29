@@ -5,7 +5,6 @@ from pymongo.errors import PyMongoError
 from schemas.chat import ChatRequest, ChatResponse
 from agents.admin_agent import procesar_mensaje_admin
 from services.conversation_service import crear_conversation_id
-from tools.validators import ToolValidationError
 from logging_setup import get_logger
 
 
@@ -43,10 +42,6 @@ def chat_admin(
             admin_id=x_admin_id
         )
 
-    except ToolValidationError as error:
-        logger.warning("admin_chat_validation_failed", extra={"admin_id": x_admin_id,
-                       "conversation_id": request.conversation_id, "error_type": type(error).__name__})
-        raise HTTPException(status_code=422, detail=str(error))
     except RateLimitError as error:
         _log_error("admin_chat_rate_limited", error, x_admin_id, request.conversation_id)
         raise HTTPException(status_code=429, detail="El servicio de IA está temporalmente saturado")

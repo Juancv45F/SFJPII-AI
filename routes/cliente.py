@@ -20,7 +20,6 @@ from services.conversation_service import (
     crear_conversation_id
 )
 from logging_setup import get_logger
-from tools.validators import ToolValidationError
 
 
 logger = get_logger("sfjpii.ai.cliente")
@@ -53,17 +52,6 @@ def chat_cliente(
             mensaje=request.mensaje,
             conversation_id=conversation_id,
             user_id=x_user_id
-        )
-
-    except ToolValidationError as error:
-        logger.warning("client_chat_validation_failed", extra={
-            "user_id": x_user_id,
-            "conversation_id": request.conversation_id,
-            "error_type": type(error).__name__,
-        })
-        raise HTTPException(
-            status_code=422,
-            detail=str(error)
         )
 
     except RateLimitError:

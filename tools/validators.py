@@ -1,8 +1,18 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+from tools.constants import TZ_NEGOCIO
 
 
 class ToolValidationError(ValueError):
     pass
+
+
+def error_de_tool(error: Exception) -> dict:
+    # Se devuelve al modelo como salida de la tool para que pida el dato correcto
+    # (JSONDecodeError y ToolValidationError son ValueError).
+    if isinstance(error, KeyError):
+        return {"error": f"Falta el argumento obligatorio {error}"}
+    return {"error": str(error) or type(error).__name__}
 
 
 def texto_busqueda(valor, nombre: str, maximo: int = 100) -> str:
@@ -12,7 +22,7 @@ def texto_busqueda(valor, nombre: str, maximo: int = 100) -> str:
     return valor.strip()
 
 
-def fecha_iso(valor, nombre: str) -> datetime:
+def fecha_iso(valor, nombre: str, fin_del_dia: bool = False) -> datetime:
     if isinstance(valor, datetime):
         fecha = valor
     elif isinstance(valor, str):
@@ -23,13 +33,17 @@ def fecha_iso(valor, nombre: str) -> datetime:
     else:
         raise ToolValidationError(f"{nombre} debe ser una fecha ISO 8601 válida")
     if fecha.tzinfo is None:
-        fecha = fecha.replace(tzinfo=timezone.utc)
+        # Sin desfase, la fecha es hora de la farmacia, igual que ventas_por_dia.
+        fecha = fecha.replace(tzinfo=TZ_NEGOCIO)
+    if fin_del_dia and isinstance(valor, str) and len(valor.strip()) <= 10:
+        # Solo fecha ("2026-11-29"): el fin del rango cubre ese día completo.
+        fecha += timedelta(days=1, microseconds=-1)
     return fecha.astimezone(timezone.utc)
 
 
 def rango(argumentos: dict, inicio: str = "fecha_inicio", fin: str = "fecha_fin"):
     fecha_inicio = fecha_iso(argumentos.get(inicio), inicio)
-    fecha_fin = fecha_iso(argumentos.get(fin), fin)
+    fecha_fin = fecha_iso(argumentos.get(fin), fin, fin_del_dia=True)
     if fecha_inicio > fecha_fin:
         raise ToolValidationError(f"{inicio} no puede ser posterior a {fin}")
     return fecha_inicio, fecha_fin

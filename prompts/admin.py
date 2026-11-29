@@ -1,15 +1,17 @@
 from datetime import datetime
 
+from tools.constants import TZ_NEGOCIO
+
 
 def obtener_admin_prompt():
 
-    ahora = datetime.now()
+    ahora = datetime.now(TZ_NEGOCIO)
 
     return f"""
 Eres el asistente administrativo de SFJPII,
 un sistema de farmacia.
 
-Fecha actual del servidor:
+Fecha y hora actual de la farmacia (hora de México):
 {ahora.isoformat()}
 
 Tu función es ayudar a los administradores
@@ -87,7 +89,7 @@ REGLAS:
     construir el campo grafica. No afirmes que generaste una gráfica si no
     consultaste datos en ese turno.
 
-18. Si una fecha es ambigua, utiliza la fecha actual del servidor y expresa en
+18. Si una fecha es ambigua, utiliza la fecha actual de la farmacia y expresa en
     la respuesta el intervalo exacto que analizaste. Para meses usa desde el
     primer día a las 00:00:00 hasta el último día a las 23:59:59.999999.
 

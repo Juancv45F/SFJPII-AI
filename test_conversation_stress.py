@@ -81,6 +81,22 @@ class ConversationStressTest(unittest.TestCase):
         self.assertIsNone(responses[5]["grafica"])
         self.assertEqual(len(history), 12)
 
+    def test_bad_tool_arguments_go_back_to_the_model_and_round_six_is_read(self):
+        llamada = SimpleNamespace(type="function_call", name="buscar_producto", arguments="{", call_id="c")
+        outputs = []
+
+        def continue_response(response, tool_outputs, instrucciones, tools):
+            outputs.append(tool_outputs[0]["output"])
+            final = len(outputs) == 5
+            return SimpleNamespace(output=[] if final else [llamada], output_text="¿Qué producto buscas?")
+
+        with patch.object(admin_agent, "obtener_historial", return_value=[]),              patch.object(admin_agent, "crear_respuesta", return_value=SimpleNamespace(output=[llamada])),              patch.object(admin_agent, "continuar_respuesta", side_effect=continue_response),              patch.object(admin_agent, "guardar_turno"):
+            result = admin_agent.procesar_mensaje_admin("busca", "c-1", "admin-1")
+
+        self.assertEqual(result["respuesta"], "¿Qué producto buscas?")
+        self.assertEqual(len(outputs), 5)
+        self.assertIn("error", json.loads(outputs[0]))
+
 
 if __name__ == "__main__":
     unittest.main()
