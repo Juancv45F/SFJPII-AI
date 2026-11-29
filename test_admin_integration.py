@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 settings = types.SimpleNamespace(sfjpii_ai_service_key="test-key", chat_retention_days=180)
 sys.modules['config'] = types.SimpleNamespace(settings=settings)
 collection = Mock()
+collection.index_information.return_value = {}
 sys.modules['database'] = types.SimpleNamespace(db=types.SimpleNamespace(conversaciones_ai=collection))
 agent = Mock(return_value={"respuesta": "Resultado", "tools_utilizadas": [], "grafica": None, "conversation_id": "test-chat"})
 sys.modules['agents.admin_agent'] = types.SimpleNamespace(procesar_mensaje_admin=agent)
@@ -94,9 +95,20 @@ class AdminIntegrationTest(unittest.TestCase):
         collection.create_index.reset_mock()
         preparar_indices_conversaciones()
         self.assertEqual(collection.create_index.call_count, 5)
-        self.assertTrue(collection.create_index.call_args_list[0].kwargs['unique'])
-        self.assertEqual(collection.create_index.call_args_list[2].kwargs['expireAfterSeconds'], 0)
-        self.assertTrue(collection.create_index.call_args_list[3].kwargs['unique'])
+        admin, cliente = (llamada.kwargs for llamada in collection.create_index.call_args_list[:2])
+        self.assertEqual((admin['unique'], admin['partialFilterExpression']), (True, {'admin_id': {'$exists': True}}))
+        self.assertEqual((cliente['unique'], cliente['partialFilterExpression']), (True, {'tipo_usuario': 'cliente'}))
+        self.assertEqual(collection.create_index.call_args_list[3].kwargs['expireAfterSeconds'], 0)
+
+    def test_old_unique_indexes_without_partial_filter_are_replaced(self):
+        from services.conversation_service import preparar_indices_conversaciones
+        collection.drop_index.reset_mock()
+        collection.index_information.return_value = {
+            'admin_conversation_unique': {'unique': True},
+            'user_conversation_unique': {'unique': True, 'partialFilterExpression': {'tipo_usuario': 'cliente'}}}
+        self.addCleanup(setattr, collection.index_information, 'return_value', {})
+        preparar_indices_conversaciones()
+        collection.drop_index.assert_called_once_with('admin_conversation_unique')
 
     def test_indexes_are_created_once_and_failures_do_not_block(self):
         from pymongo.errors import PyMongoError

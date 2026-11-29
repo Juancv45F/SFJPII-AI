@@ -17,34 +17,29 @@ _indices_listos = False
 _indices_lock = Lock()
 
 
-def preparar_indices_conversaciones():
+# Admins y clientes comparten la colección: cada índice único cubre solo los
+# documentos de su tipo para que un conversation_id repetido no choque entre dueños.
+INDICES_UNICOS = {
+    "admin_conversation_unique": ("admin_id", {"admin_id": {"$exists": True}}),
+    "user_conversation_unique": ("user_id", {"tipo_usuario": "cliente"}),
+}
 
-    # Administradores
-    coleccion.create_index([("admin_id", ASCENDING), ("conversation_id", ASCENDING)],
-                           unique=True, name="admin_conversation_unique")
+
+def preparar_indices_conversaciones():
+    existentes = coleccion.index_information()
+    for nombre, (dueno, filtro) in INDICES_UNICOS.items():
+        # Migración: la versión anterior (sin filtro parcial) se reemplaza;
+        # borrar un índice no toca los documentos.
+        if nombre in existentes and "partialFilterExpression" not in existentes[nombre]:
+            coleccion.drop_index(nombre)
+        coleccion.create_index([(dueno, ASCENDING), ("conversation_id", ASCENDING)],
+                               unique=True, partialFilterExpression=filtro, name=nombre)
+
     coleccion.create_index([("admin_id", ASCENDING), ("updatedAt", DESCENDING)],
                            name="admin_updated_desc")
     coleccion.create_index("expiresAt", expireAfterSeconds=0, name="conversation_expiration")
-
-    #Clientes
-    coleccion.create_index(
-        [
-            ("user_id", ASCENDING),
-            ("conversation_id", ASCENDING)
-        ],
-        unique=True,
-        sparse=True,
-        name="user_conversation_unique"
-    )
-
-    coleccion.create_index(
-        [
-            ("user_id", ASCENDING),
-            ("updatedAt", DESCENDING)
-        ],
-        sparse=True,
-        name="user_updated_desc"
-    )
+    coleccion.create_index([("user_id", ASCENDING), ("updatedAt", DESCENDING)],
+                           sparse=True, name="user_updated_desc")
 
 
 def asegurar_indices_conversaciones():
