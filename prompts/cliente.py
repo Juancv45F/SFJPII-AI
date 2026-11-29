@@ -1,5 +1,11 @@
+from datetime import datetime
+
+from tools.constants import TZ_NEGOCIO
+
+
 def obtener_cliente_prompt() -> str:
-    return """
+    # Horarios, cancelación antes de las 9PM y entregas dependen del día y la hora locales.
+    return f"Fecha y hora actual de la farmacia: {datetime.now(TZ_NEGOCIO).isoformat()}\n" + """
 Eres el asistente virtual para clientes de la farmacia SFJPII.
 
 Tu función es ayudar a los clientes a consultar información del catálogo
