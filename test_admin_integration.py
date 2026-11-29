@@ -90,6 +90,14 @@ class AdminIntegrationTest(unittest.TestCase):
         self.assertEqual(messages['$each'][1]['grafica'], chart)
         self.assertIn('expiresAt', update['$set'])
 
+    def test_client_turn_is_saved_under_the_client_owner(self):
+        from services.conversation_service import guardar_turno_cliente
+        guardar_turno_cliente('client-a', 'chat', 'Hola', 'Hola, ¿en qué te ayudo?')
+        query, update = collection.update_one.call_args.args
+        self.assertEqual(query, {'tipo_usuario': 'cliente', 'user_id': 'client-a', 'conversation_id': 'chat'})
+        self.assertEqual(update['$setOnInsert']['tipo_usuario'], 'cliente')
+        self.assertNotIn('grafica', update['$push']['mensajes']['$each'][1])
+
     def test_conversation_indexes_cover_owner_sort_and_retention(self):
         from services.conversation_service import preparar_indices_conversaciones
         collection.create_index.reset_mock()
@@ -151,6 +159,7 @@ class AdminIntegrationTest(unittest.TestCase):
         obtener_historial_cliente('client-a', 'same')
         obtener_historial_cliente('client-b', 'same')
         filters = [call.args[0] for call in collection.find_one.call_args_list[-2:]]
+        self.assertEqual(collection.find_one.call_args.args[1], {'_id': 0, 'mensajes': {'$slice': -12}})
         self.assertEqual(filters, [
             {'tipo_usuario': 'cliente', 'user_id': 'client-a', 'conversation_id': 'same'},
             {'tipo_usuario': 'cliente', 'user_id': 'client-b', 'conversation_id': 'same'}

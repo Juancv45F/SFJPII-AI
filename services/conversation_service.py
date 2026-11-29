@@ -74,29 +74,23 @@ def crear_conversation_id() -> str:
     return str(uuid4())
 
 
-def obtener_historial(
-    admin_id: str,
-    conversation_id: str
-) -> list[dict]:
+def _cliente(user_id: str) -> dict:
+    return {"tipo_usuario": "cliente", "user_id": user_id}
 
-    conversacion = coleccion.find_one(
-        {
-            "admin_id": admin_id,
-            "conversation_id": conversation_id
-        },
-        {
-            "_id": 0,
-            "mensajes": 1
-        }
-    )
 
-    if not conversacion:
-        return []
+def _historial(dueno: dict, conversation_id: str) -> list[dict]:
+    # Los agentes solo usan los últimos 12 mensajes: no se trae el array completo.
+    conversacion = coleccion.find_one({**dueno, "conversation_id": conversation_id},
+                                      {"_id": 0, "mensajes": {"$slice": -12}})
+    return conversacion.get("mensajes", []) if conversacion else []
 
-    return conversacion.get(
-        "mensajes",
-        []
-    )
+
+def obtener_historial(admin_id: str, conversation_id: str) -> list[dict]:
+    return _historial({"admin_id": admin_id}, conversation_id)
+
+
+def obtener_historial_cliente(user_id: str, conversation_id: str) -> list[dict]:
+    return _historial(_cliente(user_id), conversation_id)
 
 
 def borrar_conversacion(
@@ -128,105 +122,26 @@ def recuperar_conversacion(admin_id: str, conversation_id: str):
                              {"_id": 0, "admin_id": 0})
 
 
-def guardar_turno(admin_id: str, conversation_id: str, mensaje: str, respuesta: str, grafica=None):
+def _guardar_turno(dueno: dict, conversation_id: str, mensaje: str, respuesta: dict):
     asegurar_indices_conversaciones()
     ahora = datetime.now(timezone.utc)
     campos = {"updatedAt": ahora}
     expiracion = _expiracion(ahora)
     if expiracion is not None:
         campos["expiresAt"] = expiracion
-    coleccion.update_one({"admin_id": admin_id, "conversation_id": conversation_id}, {
-        "$setOnInsert": {"admin_id": admin_id, "conversation_id": conversation_id, "createdAt": ahora},
+    coleccion.update_one({**dueno, "conversation_id": conversation_id}, {
+        "$setOnInsert": {**dueno, "conversation_id": conversation_id, "createdAt": ahora},
         "$set": campos,
         **({"$unset": {"expiresAt": ""}} if expiracion is None else {}),
-        "$push": {"mensajes": {"$each": [
-            {"role": "user", "content": mensaje},
-            {"role": "assistant", "content": respuesta, "grafica": grafica}
-        ]}}
+        "$push": {"mensajes": {"$each": [{"role": "user", "content": mensaje}, respuesta]}}
     }, upsert=True)
 
-def obtener_historial_cliente(
-    user_id: str,
-    conversation_id: str
-) -> list[dict]:
 
-    conversacion = coleccion.find_one(
-        {
-            "tipo_usuario": "cliente",
-            "user_id": user_id,
-            "conversation_id": conversation_id
-        },
-        {
-            "_id": 0,
-            "mensajes": 1
-        }
-    )
+def guardar_turno(admin_id: str, conversation_id: str, mensaje: str, respuesta: str, grafica=None):
+    _guardar_turno({"admin_id": admin_id}, conversation_id, mensaje,
+                   {"role": "assistant", "content": respuesta, "grafica": grafica})
 
-    if not conversacion:
-        return []
 
-    return conversacion.get(
-        "mensajes",
-        []
-    )
-
-def guardar_turno_cliente(
-    user_id: str,
-    conversation_id: str,
-    mensaje: str,
-    respuesta: str
-):
-    asegurar_indices_conversaciones()
-    ahora = datetime.now(timezone.utc)
-
-    campos = {
-        "updatedAt": ahora
-    }
-
-    expiracion = _expiracion(ahora)
-
-    if expiracion is not None:
-        campos["expiresAt"] = expiracion
-
-    coleccion.update_one(
-        {
-            "tipo_usuario": "cliente",
-            "user_id": user_id,
-            "conversation_id": conversation_id
-        },
-        {
-            "$setOnInsert": {
-                "tipo_usuario": "cliente",
-                "user_id": user_id,
-                "conversation_id": conversation_id,
-                "createdAt": ahora
-            },
-            "$set": campos,
-
-            **(
-                {
-                    "$unset": {
-                        "expiresAt": ""
-                    }
-                }
-                if expiracion is None
-                else {}
-            ),
-
-            "$push": {
-                "mensajes": {
-                    "$each": [
-                        {
-                            "role": "user",
-                            "content": mensaje
-                        },
-                        {
-                            "role": "assistant",
-                            "content": respuesta
-                        }
-                    ]
-                }
-            }
-        },
-        upsert=True
-    )
+def guardar_turno_cliente(user_id: str, conversation_id: str, mensaje: str, respuesta: str):
+    _guardar_turno(_cliente(user_id), conversation_id, mensaje,
+                   {"role": "assistant", "content": respuesta})
