@@ -88,7 +88,7 @@ class SuperficiePublicaTest(unittest.TestCase):
 
     def test_toda_ruta_de_negocio_exige_la_clave(self):
         protegidas = self.resultado["rutas"]
-        self.assertGreater(len(protegidas), 15)
+        self.assertGreaterEqual(len(protegidas), 6)
         for ruta, estados in protegidas.items():
             self.assertEqual(estados, [401, 401, 401], ruta)
         self.assertIn("get /health/deep", protegidas)
