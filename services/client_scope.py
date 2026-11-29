@@ -19,44 +19,27 @@ OFF_TOPIC_TERMS = {
     "algebra", "ecuacion", "derivada", "integral", "raiz cuadrada"
 }
 
-CONVERSATION_TERMS = {
-    "hola", "buenos dias", "buenas tardes", "buenas noches", "gracias",
-    "si", "no", "de acuerdo", "adios"
-}
-
 
 def _normalizar(texto: str) -> str:
     value = unicodedata.normalize("NFD", str(texto or "").lower())
     return "".join(char for char in value if unicodedata.category(char) != "Mn").strip()
 
 
-def es_consulta_permitida(mensaje: str, historial: list[dict] | None = None) -> bool:
+def es_consulta_permitida(mensaje: str) -> bool:
     texto = _normalizar(mensaje)
     if not texto:
         return False
-
-    tiene_contexto_farmacia = any(term in texto for term in PHARMACY_TERMS)
-    if not tiene_contexto_farmacia:
-        if any(term in texto for term in OFF_TOPIC_TERMS):
-            return False
-        if re.search(r"(?:cuanto\s+(?:es|da)|calcula|resuelve|suma|resta|multiplica|divide)", texto):
-            return False
-        if re.fullmatch(r"[\d\s+*/=().,%^-]+", texto):
-            return False
-
-    if tiene_contexto_farmacia:
+    # Lo ajeno se rechaza aunque mencione un término de farmacia ("programa en Python ... precio").
+    if any(term in texto for term in OFF_TOPIC_TERMS):
+        return False
+    if any(term in texto for term in PHARMACY_TERMS):
         return True
-    if texto in CONVERSATION_TERMS:
-        return True
-
-    # Permite continuaciones breves como "¿y el segundo?" o "¿cuánto cuesta?"
-    # únicamente cuando ya existe una conversación del cliente.
-    if historial and len(texto) <= 100:
-        referencias = ("ese", "esa", "esos", "esas", "primero", "segundo", "anterior", "y ", "cual", "cuando")
-        if any(ref in texto for ref in referencias):
-            return True
-
-    return False
+    if re.search(r"(?:cuanto\s+(?:es|da)|calcula|resuelve|suma|resta|multiplica|divide)", texto):
+        return False
+    if re.fullmatch(r"[\d\s+*/=().,%^-]+", texto):
+        return False
+    # Por defecto se permite (saludos, medicamentos fuera de la lista): el prompt acota el resto.
+    return True
 
 
 RESPUESTA_FUERA_DE_ALCANCE = (
