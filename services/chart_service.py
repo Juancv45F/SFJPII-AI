@@ -1,3 +1,12 @@
+# .get(campo, defecto) no cubre campos en null: la respuesta exige textos y números.
+def _etiqueta(item, campo, defecto):
+    return str(item.get(campo) or defecto)
+
+
+def _numero(item, campo):
+    return item.get(campo) or 0
+
+
 def crear_grafica(
     tool_name: str,
     resultado
@@ -12,11 +21,11 @@ def crear_grafica(
 
         for producto in resultado:
             labels.append(
-                producto.get("nombre", "Sin nombre")
+                _etiqueta(producto, "nombre", "Sin nombre")
             )
 
-            data.append(producto.get("ingresos", 0) if producto.get("metrica_orden") == "ingresos"
-                        else producto.get("cantidad_vendida", 0))
+            data.append(_numero(producto, "ingresos") if producto.get("metrica_orden") == "ingresos"
+                        else _numero(producto, "cantidad_vendida"))
 
         return {
             "tipo": "bar",
@@ -33,11 +42,11 @@ def crear_grafica(
 
         for estado in resultado:
             labels.append(
-                estado.get("estado", "Desconocido")
+                _etiqueta(estado, "estado", "Desconocido")
             )
 
             data.append(
-                estado.get("cantidad", 0)
+                _numero(estado, "cantidad")
             )
 
         return {
@@ -56,35 +65,35 @@ def crear_grafica(
 
     if tool_name == "reabastecimiento_priorizado":
         return {"tipo": "bar", "titulo": "Ventas de productos por reabastecer",
-                "labels": [x.get("nombre", "Sin nombre") for x in resultado],
-                "data": [x.get("cantidad_vendida", 0) for x in resultado], "unidad": "unidades"}
+                "labels": [_etiqueta(x, "nombre", "Sin nombre") for x in resultado],
+                "data": [_numero(x, "cantidad_vendida") for x in resultado], "unidad": "unidades"}
 
     if tool_name == "ingresos_por_categoria":
         return {"tipo": "bar", "titulo": "Ingresos por categoría",
-                "labels": [x.get("categoria", "Sin categoría") for x in resultado],
-                "data": [x.get("ingresos", 0) for x in resultado], "unidad": "MXN"}
+                "labels": [_etiqueta(x, "categoria", "Sin categoría") for x in resultado],
+                "data": [_numero(x, "ingresos") for x in resultado], "unidad": "MXN"}
 
     if tool_name == "ventas_por_dia":
         return {"tipo": "bar", "titulo": "Ingresos por día",
-                "labels": [x.get("fecha", "Sin fecha") for x in resultado],
-                "data": [x.get("ingresos", 0) for x in resultado], "unidad": "MXN"}
+                "labels": [_etiqueta(x, "fecha", "Sin fecha") for x in resultado],
+                "data": [_numero(x, "ingresos") for x in resultado], "unidad": "MXN"}
 
     if tool_name == "analizar_pedidos":
         estados = resultado.get("por_estado", [])
         return {"tipo": "doughnut", "titulo": "Pedidos por estado",
-                "labels": [x.get("estado", "Desconocido") for x in estados],
-                "data": [x.get("cantidad", 0) for x in estados], "unidad": "pedidos"} if estados else None
+                "labels": [_etiqueta(x, "estado", "Desconocido") for x in estados],
+                "data": [_numero(x, "cantidad") for x in estados], "unidad": "pedidos"} if estados else None
 
     if tool_name == "evolucion_pedidos":
         return {"tipo": "bar", "titulo": "Evolución de pedidos",
-                "labels": [x.get("fecha", "Sin fecha") for x in resultado],
-                "data": [x.get("pedidos", 0) for x in resultado], "unidad": "pedidos"}
+                "labels": [_etiqueta(x, "fecha", "Sin fecha") for x in resultado],
+                "data": [_numero(x, "pedidos") for x in resultado], "unidad": "pedidos"}
 
     if tool_name == "analizar_encargos":
         estados = resultado.get("por_estado", [])
         return {"tipo": "doughnut", "titulo": "Encargos por estado",
-                "labels": [x.get("estado", "Desconocido") for x in estados],
-                "data": [x.get("cantidad", 0) for x in estados], "unidad": "encargos"} if estados else None
+                "labels": [_etiqueta(x, "estado", "Desconocido") for x in estados],
+                "data": [_numero(x, "cantidad") for x in estados], "unidad": "encargos"} if estados else None
 
     return None
 

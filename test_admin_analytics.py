@@ -7,6 +7,7 @@ from bson import ObjectId
 from tools import inventario, ventas, pedidos, cliente_pedidos
 from services import admin_tools, cliente_tools
 from services.chart_service import crear_grafica
+from schemas.chat import GraficaResponse
 from prompts.admin import obtener_admin_prompt
 from prompts.cliente import obtener_cliente_prompt
 from database import client as mongo_client
@@ -187,6 +188,11 @@ class AdminAnalyticsTest(unittest.TestCase):
             admin_tools.ejecutar_tool("productos_stock_bajo", {"limite": -1})
         with self.assertRaises(ValueError):
             admin_tools.ejecutar_tool("ventas_totales", {"fecha_inicio": "no-es-fecha", "fecha_fin": FIN.isoformat()})
+
+    def test_grafica_con_campos_nulos_cumple_el_esquema(self):
+        grafica = crear_grafica("pedidos_por_estado", [{"estado": None, "cantidad": 2}, {"estado": "pagado", "cantidad": None}])
+        GraficaResponse(**grafica)
+        self.assertEqual((grafica["labels"], grafica["data"]), (["Desconocido", "pagado"], [2, 0]))
 
     def test_fechas_sin_desfase_son_hora_de_mexico(self):
         inicio, fin = rango({"fecha_inicio": "2026-11-01T00:00:00", "fecha_fin": "2026-11-30T23:59:59"})
