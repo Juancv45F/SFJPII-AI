@@ -4,7 +4,6 @@ from security import require_service_key
 from database import verificar_conexion
 from services.conversation_service import asegurar_indices_conversaciones
 from logging_setup import get_logger
-from routes.test_tools import router as test_router
 from routes.admin import router as admin_router
 from routes.cliente import router as cliente_router
 
@@ -30,7 +29,6 @@ app = FastAPI(
 
 # Routes
 
-app.include_router(test_router, dependencies=[Depends(require_service_key)])
 app.include_router(admin_router, dependencies=[Depends(require_service_key)])
 app.include_router(cliente_router, dependencies=[Depends(require_service_key)])
 
