@@ -190,10 +190,15 @@ def ventas_por_dia(fecha_inicio, fecha_fin):
     ]))
 
 
+# Tope de filas devueltas al modelo: un catálogo grande no cabe en su contexto.
+MAX_RESULTADOS = 50
+
+
 def productos_baja_rotacion(
     fecha_inicio,
     fecha_fin,
-    limite_ventas: int = 2
+    limite_ventas: int = 2,
+    limite: int | None = MAX_RESULTADOS
 ):
     pipeline = [
         {
@@ -282,7 +287,7 @@ def productos_baja_rotacion(
         )
     )
 
-    return resultado
+    return resultado[:limite]
 
 def analizar_oportunidades_oferta(
     fecha_inicio,
@@ -293,7 +298,8 @@ def analizar_oportunidades_oferta(
     productos = productos_baja_rotacion(
         fecha_inicio,
         fecha_fin,
-        limite_ventas
+        limite_ventas,
+        limite=None
     )
 
     candidatos = []
@@ -341,4 +347,4 @@ def analizar_oportunidades_oferta(
         )
     )
 
-    return candidatos
+    return candidatos[:MAX_RESULTADOS]
