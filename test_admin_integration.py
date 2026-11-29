@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 settings = types.SimpleNamespace(sfjpii_ai_service_key="test-key", chat_retention_days=180)
 sys.modules['config'] = types.SimpleNamespace(settings=settings)
 collection = Mock()
+collection.index_information.return_value = {}
 sys.modules['database'] = types.SimpleNamespace(db=types.SimpleNamespace(conversaciones_ai=collection))
 agent = Mock(return_value={"respuesta": "Resultado", "tools_utilizadas": [], "grafica": None, "conversation_id": "test-chat"})
 sys.modules['agents.admin_agent'] = types.SimpleNamespace(procesar_mensaje_admin=agent)
@@ -89,14 +90,33 @@ class AdminIntegrationTest(unittest.TestCase):
         self.assertEqual(messages['$each'][1]['grafica'], chart)
         self.assertIn('expiresAt', update['$set'])
 
+    def test_client_turn_is_saved_under_the_client_owner(self):
+        from services.conversation_service import guardar_turno_cliente
+        guardar_turno_cliente('client-a', 'chat', 'Hola', 'Hola, ¿en qué te ayudo?')
+        query, update = collection.update_one.call_args.args
+        self.assertEqual(query, {'tipo_usuario': 'cliente', 'user_id': 'client-a', 'conversation_id': 'chat'})
+        self.assertEqual(update['$setOnInsert']['tipo_usuario'], 'cliente')
+        self.assertNotIn('grafica', update['$push']['mensajes']['$each'][1])
+
     def test_conversation_indexes_cover_owner_sort_and_retention(self):
         from services.conversation_service import preparar_indices_conversaciones
         collection.create_index.reset_mock()
         preparar_indices_conversaciones()
         self.assertEqual(collection.create_index.call_count, 5)
-        self.assertTrue(collection.create_index.call_args_list[0].kwargs['unique'])
-        self.assertEqual(collection.create_index.call_args_list[2].kwargs['expireAfterSeconds'], 0)
-        self.assertTrue(collection.create_index.call_args_list[3].kwargs['unique'])
+        admin, cliente = (llamada.kwargs for llamada in collection.create_index.call_args_list[:2])
+        self.assertEqual((admin['unique'], admin['partialFilterExpression']), (True, {'admin_id': {'$exists': True}}))
+        self.assertEqual((cliente['unique'], cliente['partialFilterExpression']), (True, {'tipo_usuario': 'cliente'}))
+        self.assertEqual(collection.create_index.call_args_list[3].kwargs['expireAfterSeconds'], 0)
+
+    def test_old_unique_indexes_without_partial_filter_are_replaced(self):
+        from services.conversation_service import preparar_indices_conversaciones
+        collection.drop_index.reset_mock()
+        collection.index_information.return_value = {
+            'admin_conversation_unique': {'unique': True},
+            'user_conversation_unique': {'unique': True, 'partialFilterExpression': {'tipo_usuario': 'cliente'}}}
+        self.addCleanup(setattr, collection.index_information, 'return_value', {})
+        preparar_indices_conversaciones()
+        collection.drop_index.assert_called_once_with('admin_conversation_unique')
 
     def test_indexes_are_created_once_and_failures_do_not_block(self):
         from pymongo.errors import PyMongoError
@@ -139,6 +159,7 @@ class AdminIntegrationTest(unittest.TestCase):
         obtener_historial_cliente('client-a', 'same')
         obtener_historial_cliente('client-b', 'same')
         filters = [call.args[0] for call in collection.find_one.call_args_list[-2:]]
+        self.assertEqual(collection.find_one.call_args.args[1], {'_id': 0, 'mensajes': {'$slice': -12}})
         self.assertEqual(filters, [
             {'tipo_usuario': 'cliente', 'user_id': 'client-a', 'conversation_id': 'same'},
             {'tipo_usuario': 'cliente', 'user_id': 'client-b', 'conversation_id': 'same'}

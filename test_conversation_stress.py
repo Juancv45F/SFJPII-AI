@@ -90,7 +90,10 @@ class ConversationStressTest(unittest.TestCase):
             final = len(outputs) == 5
             return SimpleNamespace(output=[] if final else [llamada], output_text="¿Qué producto buscas?")
 
-        with patch.object(admin_agent, "obtener_historial", return_value=[]),              patch.object(admin_agent, "crear_respuesta", return_value=SimpleNamespace(output=[llamada])),              patch.object(admin_agent, "continuar_respuesta", side_effect=continue_response),              patch.object(admin_agent, "guardar_turno"):
+        with patch.object(admin_agent, "obtener_historial", return_value=[]), \
+             patch.object(admin_agent, "crear_respuesta", return_value=SimpleNamespace(output=[llamada])), \
+             patch.object(admin_agent, "continuar_respuesta", side_effect=continue_response), \
+             patch.object(admin_agent, "guardar_turno"):
             result = admin_agent.procesar_mensaje_admin("busca", "c-1", "admin-1")
 
         self.assertEqual(result["respuesta"], "¿Qué producto buscas?")
