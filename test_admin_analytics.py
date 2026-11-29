@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from bson import ObjectId
@@ -10,6 +10,7 @@ from services.chart_service import crear_grafica
 from prompts.admin import obtener_admin_prompt
 from prompts.cliente import obtener_cliente_prompt
 from database import client as mongo_client
+from tools.validators import fecha_iso, rango
 
 
 def tearDownModule():
@@ -186,6 +187,13 @@ class AdminAnalyticsTest(unittest.TestCase):
             admin_tools.ejecutar_tool("productos_stock_bajo", {"limite": -1})
         with self.assertRaises(ValueError):
             admin_tools.ejecutar_tool("ventas_totales", {"fecha_inicio": "no-es-fecha", "fecha_fin": FIN.isoformat()})
+
+    def test_fechas_sin_desfase_son_hora_de_mexico(self):
+        inicio, fin = rango({"fecha_inicio": "2026-11-01T00:00:00", "fecha_fin": "2026-11-30T23:59:59"})
+        self.assertTrue(inicio <= fecha_iso("2026-11-30T20:00-06:00", "f") <= fin)
+        self.assertFalse(inicio <= fecha_iso("2026-10-31T20:00-06:00", "f") <= fin)
+        inicio, fin = rango({"fecha_inicio": "2026-11-29", "fecha_fin": "2026-11-29"})
+        self.assertEqual(fin - inicio, timedelta(days=1, microseconds=-1))
 
     def test_prompt_guia_seguimientos_y_no_contabiliza_cancelados(self):
         prompt = obtener_admin_prompt()
