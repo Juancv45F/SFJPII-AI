@@ -1,6 +1,7 @@
 import re
 
 from database import db
+from tools.constants import CATALOGO_VISIBLE
 from tools.validators import texto_busqueda
 
 
@@ -82,7 +83,8 @@ def buscar_producto(nombre: str):
             "nombre": {
                 "$regex": re.escape(nombre),
                 "$options": "i"
-            }
+            },
+            **CATALOGO_VISIBLE
         },
         {
             "_id": 0,
@@ -129,7 +131,8 @@ def productos_con_descuento():
             {
                 "descuento": {
                     "$gt": 0
-                }
+                },
+                **CATALOGO_VISIBLE
             },
             {
                 "_id": 0,
@@ -142,7 +145,7 @@ def productos_con_descuento():
                 "requiere_receta": 1,
                 "categoria.nombre": 1
             }
-        )
+        ).limit(20)
     )
 
     return [
@@ -163,7 +166,7 @@ def productos_por_categoria(
                     "$regex": f"^{re.escape(categoria)}$",
                     "$options": "i"
                 },
-                "categoria.activa": True
+                **CATALOGO_VISIBLE
             },
             {
                 "_id": 0,
@@ -212,7 +215,8 @@ def buscar_productos(
                             "$options": "i"
                         }
                     }
-                ]
+                ],
+                **CATALOGO_VISIBLE
             },
             {
                 "_id": 0,
