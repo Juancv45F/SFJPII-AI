@@ -31,7 +31,8 @@ class Settings(BaseSettings):
 
     sfjpii_ai_service_key: str
 
-    ai_provider: Literal["deepseek", "qwen", "openai"] = "deepseek"
+    # Sin AI_PROVIDER se usa el primer proveedor con clave configurada (deepseek, qwen, openai).
+    ai_provider: Literal["deepseek", "qwen", "openai"] | None = None
     # Vacíos usan los valores por defecto del proveedor elegido.
     ai_model: str = ""
     ai_base_url: str = ""
@@ -55,12 +56,17 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         # Un .env con variables antiguas no debe impedir el arranque.
         extra="ignore",
+        # Una variable vacía (AI_PROVIDER=) usa el valor por defecto.
+        env_ignore_empty=True,
         # Evita que un error de configuración imprima claves en los logs.
         hide_input_in_errors=True
     )
 
     @model_validator(mode="after")
     def resolver_proveedor_ai(self):
+        if self.ai_provider is None:
+            self.ai_provider = next((nombre for nombre, datos in AI_PROVIDERS.items()
+                                     if getattr(self, datos["api_key_field"])), "deepseek")
         proveedor = AI_PROVIDERS[self.ai_provider]
         self.ai_model = self.ai_model or proveedor["model"]
         self.ai_base_url = self.ai_base_url or proveedor["base_url"]
@@ -68,7 +74,8 @@ class Settings(BaseSettings):
 
         if not self.ai_api_key:
             variable = proveedor["api_key_field"].upper()
-            raise ValueError(f"Falta {variable} para AI_PROVIDER={self.ai_provider}")
+            raise ValueError(f"Falta {variable} para AI_PROVIDER={self.ai_provider}: define AI_PROVIDER "
+                             "(deepseek, qwen u openai) y la clave de ese proveedor")
 
         return self
 
