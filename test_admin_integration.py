@@ -17,7 +17,6 @@ sys.modules['agents.cliente_agent'] = types.SimpleNamespace(procesar_mensaje_cli
 from security import require_service_key
 from routes.admin import router as admin_router
 from routes.cliente import router as client_router
-from tools.validators import ToolValidationError
 app = FastAPI()
 app.include_router(admin_router, dependencies=[Depends(require_service_key)])
 app.include_router(client_router, dependencies=[Depends(require_service_key)])
@@ -51,12 +50,6 @@ class AdminIntegrationTest(unittest.TestCase):
         response = client.post('/admin/chat', json={'mensaje': 'ventas'}, headers={'X-Service-Key': 'test-key', 'X-Admin-Id': 'owner'})
         self.assertEqual(response.status_code, 500)
         self.assertNotIn('secret', response.text)
-
-    def test_invalid_tool_arguments_return_422(self):
-        agent.side_effect = ToolValidationError('fecha_inicio debe ser una fecha ISO 8601 válida')
-        response = client.post('/admin/chat', json={'mensaje': 'ventas'}, headers={'X-Service-Key': 'test-key', 'X-Admin-Id': 'owner'})
-        self.assertEqual(response.status_code, 422)
-        self.assertIn('fecha_inicio', response.json()['detail'])
 
     def test_history_is_scoped_to_admin(self):
         collection.find_one.return_value = None

@@ -16,6 +16,7 @@ from services.llm_service import (
     crear_respuesta,
     continuar_respuesta
 )
+from tools.validators import error_de_tool
 from services.client_scope import es_consulta_permitida, RESPUESTA_FUERA_DE_ALCANCE
 
 
@@ -86,17 +87,16 @@ def procesar_mensaje_cliente(
         for call in function_calls:
             nombre = call.name
 
-            argumentos = json.loads(
-                call.arguments or "{}"
-            )
-
             # Ejecutar únicamente tools permitidas
             # para clientes.
-            resultado = ejecutar_cliente_tool(
-                nombre,
-                argumentos,
-                user_id=user_id
-            )
+            try:
+                resultado = ejecutar_cliente_tool(
+                    nombre,
+                    json.loads(call.arguments or "{}"),
+                    user_id=user_id
+                )
+            except (ValueError, KeyError, TypeError) as error:
+                resultado = error_de_tool(error)
 
             tools_utilizadas.append(nombre)
 

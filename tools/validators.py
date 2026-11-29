@@ -5,6 +5,14 @@ class ToolValidationError(ValueError):
     pass
 
 
+def error_de_tool(error: Exception) -> dict:
+    # Se devuelve al modelo como salida de la tool para que pida el dato correcto
+    # (JSONDecodeError y ToolValidationError son ValueError).
+    if isinstance(error, KeyError):
+        return {"error": f"Falta el argumento obligatorio {error}"}
+    return {"error": str(error) or type(error).__name__}
+
+
 def texto_busqueda(valor, nombre: str, maximo: int = 100) -> str:
     # Sin "strict" el modelo puede enviar cualquier tipo en los argumentos.
     if not isinstance(valor, str) or not valor.strip() or len(valor) > maximo:
