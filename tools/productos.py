@@ -1,7 +1,7 @@
 import re
 
 from database import db
-from tools.constants import CATALOGO_VISIBLE
+from tools.constants import CATALOGO_VISIBLE, PRODUCTO_VISIBLE
 from tools.validators import texto_busqueda
 
 
@@ -76,7 +76,7 @@ def _normalizar_precio_producto(producto: dict) -> dict:
     return producto
 
 
-def buscar_producto(nombre: str):
+def buscar_producto(nombre: str, incluir_ocultos: bool = False):
     nombre = texto_busqueda(nombre, "nombre")
     producto = db.productos.find_one(
         {
@@ -84,7 +84,8 @@ def buscar_producto(nombre: str):
                 "$regex": re.escape(nombre),
                 "$options": "i"
             },
-            **CATALOGO_VISIBLE
+            **CATALOGO_VISIBLE,
+            **({} if incluir_ocultos else PRODUCTO_VISIBLE)
         },
         {
             "_id": 0,
@@ -125,14 +126,15 @@ def buscar_producto(nombre: str):
     }
 
 
-def productos_con_descuento():
+def productos_con_descuento(incluir_ocultos: bool = False):
     productos = list(
         db.productos.find(
             {
                 "descuento": {
                     "$gt": 0
                 },
-                **CATALOGO_VISIBLE
+                **CATALOGO_VISIBLE,
+                **({} if incluir_ocultos else PRODUCTO_VISIBLE)
             },
             {
                 "_id": 0,
@@ -166,7 +168,8 @@ def productos_por_categoria(
                     "$regex": f"^{re.escape(categoria)}$",
                     "$options": "i"
                 },
-                **CATALOGO_VISIBLE
+                **CATALOGO_VISIBLE,
+                **PRODUCTO_VISIBLE
             },
             {
                 "_id": 0,
@@ -216,7 +219,8 @@ def buscar_productos(
                         }
                     }
                 ],
-                **CATALOGO_VISIBLE
+                **CATALOGO_VISIBLE,
+                **PRODUCTO_VISIBLE
             },
             {
                 "_id": 0,
