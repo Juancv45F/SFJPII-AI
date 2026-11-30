@@ -418,11 +418,12 @@ def ejecutar_tool(nombre: str, argumentos: dict):
 
     if nombre == "buscar_producto":
         return buscar_producto(
-            argumentos["nombre"]
+            argumentos["nombre"],
+            incluir_ocultos=True
         )
 
     if nombre == "productos_con_descuento":
-        return productos_con_descuento()
+        return productos_con_descuento(incluir_ocultos=True)
 
     if nombre == "productos_stock_bajo":
         return productos_stock_bajo(
